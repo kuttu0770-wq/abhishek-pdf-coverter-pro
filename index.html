@@ -1,0 +1,445 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Abhishek PDF Converter Pro</title>
+
+<!-- PDF library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- Word and Excel libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #172033;
+  transition: 0.3s;
+}
+
+header {
+  background: #172554;
+  color: white;
+  text-align: center;
+  padding: 25px 12px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 27px;
+}
+
+header p {
+  margin-bottom: 0;
+}
+
+.container {
+  max-width: 750px;
+  margin: 25px auto;
+  padding: 20px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px #00000012;
+  margin-bottom: 20px;
+}
+
+.upload-area {
+  border: 2px dashed #2563eb;
+  border-radius: 12px;
+  padding: 35px 12px;
+  text-align: center;
+  cursor: pointer;
+  background: #eff6ff;
+}
+
+.upload-area p {
+  margin: 8px 0;
+}
+
+input[type="file"] {
+  width: 100%;
+  margin-top: 15px;
+}
+
+button {
+  border: none;
+  border-radius: 9px;
+  padding: 13px 18px;
+  margin: 8px 5px 0 0;
+  background: #2563eb;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.85;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#convertBtn {
+  width: 100%;
+  margin-top: 20px;
+  background: #16a34a;
+  font-weight: bold;
+}
+
+#progressBox {
+  display: none;
+  margin-top: 20px;
+}
+
+progress {
+  width: 100%;
+  height: 18px;
+}
+
+#message {
+  font-weight: bold;
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+
+iframe {
+  width: 100%;
+  height: 450px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #64748b;
+}
+
+/* Dark mode */
+body.dark {
+  background: #0f172a;
+  color: white;
+}
+
+body.dark .card {
+  background: #1e293b;
+}
+
+body.dark .upload-area {
+  background: #172554;
+  color: white;
+}
+
+body.dark footer {
+  color: #cbd5e1;
+}
+
+/* Mobile support */
+@media (max-width: 600px) {
+  header h1 {
+    font-size: 21px;
+  }
+
+  .container {
+    margin: 12px auto;
+    padding: 12px;
+  }
+
+  .card {
+    padding: 17px;
+  }
+
+  iframe {
+    height: 350px;
+  }
+
+  button {
+    padding: 12px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>ABHISHEK PDF CONVERTER PRO</h1>
+  <p>Welcome to my website, Abhishek!</p>
+  <p>Convert your files into PDF easily.</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>PDF Converter</h2>
+
+    <button onclick="toggleDarkMode()">
+      🌙 Dark / Light Mode
+    </button>
+
+    <div class="upload-area" id="dropArea">
+      <h3>📁 Upload Your Files</h3>
+      <p>Choose files or drag and drop them here.</p>
+      <p>Supported: JPG, PNG, TXT, DOCX, XLSX</p>
+
+      <input
+        type="file"
+        id="fileInput"
+        multiple
+        accept=".jpg,.jpeg,.png,.txt,.docx,.xlsx"
+      >
+    </div>
+
+    <p id="fileList">No files selected.</p>
+
+    <button id="convertBtn" onclick="convertFiles()">
+      Convert to PDF
+    </button>
+
+    <div id="progressBox">
+      <p>Conversion progress:</p>
+      <progress id="progress" value="0" max="100"></progress>
+      <p id="progressText">0%</p>
+    </div>
+
+    <p id="message"></p>
+
+    <button id="downloadBtn" style="display:none"
+      onclick="downloadPDF()">
+      ⬇ Download PDF
+    </button>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none">
+    <h2>PDF Preview</h2>
+    <iframe id="pdfPreview"></iframe>
+  </div>
+
+</div>
+
+<footer>
+  <p>© 2026 Abhishek PDF Converter Pro</p>
+  <p>Works on mobile phones, tablets and laptops.</p>
+</footer>
+
+<script>
+const fileInput = document.getElementById("fileInput");
+const dropArea = document.getElementById("dropArea");
+
+let selectedFiles = [];
+let finalPDF = null;
+let previewURL = null;
+
+fileInput.addEventListener("change", function() {
+  selectedFiles = Array.from(fileInput.files);
+  showFiles();
+});
+
+function showFiles() {
+  const fileList = document.getElementById("fileList");
+
+  if (selectedFiles.length === 0) {
+    fileList.innerText = "No files selected.";
+    return;
+  }
+
+  fileList.innerHTML = "<b>Selected files:</b><br>" +
+    selectedFiles.map(file => "📄 " + file.name).join("<br>");
+}
+
+dropArea.addEventListener("dragover", function(event) {
+  event.preventDefault();
+});
+
+dropArea.addEventListener("drop", function(event) {
+  event.preventDefault();
+
+  selectedFiles = Array.from(event.dataTransfer.files);
+  showFiles();
+});
+
+function toggleDarkMode() {
+  document.body.classList.toggle("dark");
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read " + file.name));
+
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+async function convertFiles() {
+  const message = document.getElementById("message");
+  const progressBox = document.getElementById("progressBox");
+  const progress = document.getElementById("progress");
+  const progressText = document.getElementById("progressText");
+  const convertBtn = document.getElementById("convertBtn");
+
+  if (selectedFiles.length === 0) {
+    message.innerText = "Please select files first!";
+    return;
+  }
+
+  convertBtn.disabled = true;
+  message.innerText = "Converting your files...";
+  progressBox.style.display = "block";
+  progress.value = 0;
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF();
+    let hasContent = false;
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i];
+      const name = file.name.toLowerCase();
+
+      if (hasContent) {
+        pdf.addPage();
+      }
+
+      if (/\.(jpg|jpeg|png)$/.test(name)) {
+        const data = await readFile(file);
+        const blob = new Blob([data], { type: file.type });
+        const imageURL = URL.createObjectURL(blob);
+
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+
+          img.onload = function() {
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+
+            const ratio = Math.min(
+              pageWidth / img.width,
+              pageHeight / img.height
+            );
+
+            const width = img.width * ratio;
+            const height = img.height * ratio;
+
+            pdf.addImage(
+              img,
+              name.endsWith(".png") ? "PNG" : "JPEG",
+              (pageWidth - width) / 2,
+              (pageHeight - height) / 2,
+              width,
+              height
+            );
+
+            URL.revokeObjectURL(imageURL);
+            resolve();
+          };
+
+          img.onerror = reject;
+          img.src = imageURL;
+        });
+
+      } else if (name.endsWith(".txt")) {
+        const text = await file.text();
+        addTextToPDF(pdf, text);
+
+      } else if (name.endsWith(".docx")) {
+        const data = await readFile(file);
+        const result = await mammoth.extractRawText({ arrayBuffer: data });
+        addTextToPDF(pdf, result.value);
+
+      } else if (name.endsWith(".xlsx")) {
+        const data = await readFile(file);
+        const workbook = XLSX.read(data, { type: "array" });
+        let text = "";
+
+        workbook.SheetNames.forEach(sheetName => {
+          text += sheetName + "\n";
+          text += XLSX.utils.sheet_to_txt(
+            workbook.Sheets[sheetName]
+          ) + "\n\n";
+        });
+
+        addTextToPDF(pdf, text);
+
+      } else {
+        throw new Error("Unsupported file: " + file.name);
+      }
+
+      hasContent = true;
+
+      const percent = Math.round(
+        ((i + 1) / selectedFiles.length) * 100
+      );
+
+      progress.value = percent;
+      progressText.innerText = percent + "%";
+    }
+
+    finalPDF = pdf;
+    const pdfBlob = pdf.output("blob");
+
+    if (previewURL) {
+      URL.revokeObjectURL(previewURL);
+    }
+
+    previewURL = URL.createObjectURL(pdfBlob);
+
+    document.getElementById("pdfPreview").src = previewURL;
+    document.getElementById("previewCard").style.display = "block";
+    document.getElementById("downloadBtn").style.display = "inline-block";
+
+    message.innerText = "✅ PDF created successfully!";
+
+  } catch (error) {
+    message.innerText = "❌ " + error.message;
+  } finally {
+    convertBtn.disabled = false;
+  }
+}
+
+function addTextToPDF(pdf, text) {
+  const lines = pdf.splitTextToSize(
+    text || "No text found.",
+    180
+  );
+
+  let y = 15;
+
+  lines.forEach(line => {
+    if (y > 280) {
+      pdf.addPage();
+      y = 15;
+    }
+
+    pdf.text(line, 15, y);
+    y += 7;
+  });
+}
+
+function downloadPDF() {
+  if (!finalPDF) return;
+
+  finalPDF.save("Abhishek-Converted-File.pdf");
+}
+</script>
+
+</body>
+</html>
